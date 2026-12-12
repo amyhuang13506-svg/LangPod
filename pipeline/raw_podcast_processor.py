@@ -167,7 +167,10 @@ def download_video_youtube(youtube_url: str, out_path: Path) -> bool:
     """
     out_stem = out_path.with_suffix("")
     ydl_opts = {
-        "format": "best[ext=mp4]/best",
+        # 2026-12：YouTube 不再提供音视频合一的 mp4（format 18 下线），
+        # 必须分别取视频流 + 音频流再用 ffmpeg 合并。360p avc1 与旧文件体积持平。
+        "format": "bv*[vcodec^=avc1][height<=360]+ba[ext=m4a]/b[ext=mp4]/b",
+        "merge_output_format": "mp4",
         "outtmpl": str(out_stem) + ".%(ext)s",
         "noplaylist": True,
         "quiet": True,
@@ -178,11 +181,8 @@ def download_video_youtube(youtube_url: str, out_path: Path) -> bool:
         "fragment_retries": 10,
         "concurrent_fragment_downloads": 1,
         "continuedl": True,
-        "extractor_args": {
-            "youtube": {
-                "player_client": ["tv_embedded", "web_creator", "android"],
-            },
-        },
+        # 不要写死 player_client：2026-12 起 tv_embedded/web_creator/android
+        # 全部返回 "Please sign in"。用 yt-dlp 默认客户端（随版本更新）。
         # YouTube 2026-05 起对所有视频流 URL 加 n challenge JS 加密
         # （SABR streaming experiment）。yt-dlp 需要显式开启 JS runtime 才能解。
         # Node ≥20.0.0 必装：sudo apt install -y nodejs (NodeSource setup_20.x)
